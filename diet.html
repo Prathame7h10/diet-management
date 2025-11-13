@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriTrack: Diet & Nutrition Management</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <!-- Load Lucide Icons for aesthetic icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --primary-color: #10B981; /* Emerald Green */
+            --secondary-color: #FBBF24; /* Amber */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            color: #1f2937;
+        }
+        .module-card {
+            min-height: 200px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .module-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        }
+        .nav-link.active {
+            background-color: var(--primary-color);
+            color: white;
+            font-weight: 600;
+        }
+        .nav-link:hover {
+            background-color: #d1fae5;
+        }
+        .hidden-module, .hidden-view {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!--
+        NOTE: ALL FIREBASE CODE HAS BEEN REMOVED.
+        Data handling is now managed by the Flask API running at http://127.0.0.1:5000
+    -->
+    <script>
+        // Use localStorage to persist the authenticated user ID and token
+        document.addEventListener('DOMContentLoaded', () => {
+            const storedUserId = localStorage.getItem('nutritrackUserId');
+            const storedToken = localStorage.getItem('nutritrackToken');
+
+            if (storedUserId && storedToken) {
+                // If logged in, show the app and start it
+                document.getElementById('auth-container').style.display = 'none';
+                document.getElementById('app-container').style.display = 'flex';
+                document.getElementById('user-id-display').textContent = storedUserId;
+                window.app.startApp(storedUserId);
+            } else {
+                // If not logged in, show the auth container
+                document.getElementById('auth-container').style.display = 'flex';
+                document.getElementById('app-container').style.display = 'none';
+            }
+        });
+    </script>
+
+    <!-- NEW: Auth Container (Login/Register) -->
+    <div id="auth-container" class="min-h-screen flex-col items-center justify-center bg-gray-100 p-4 hidden-view">
+        <div class="mb-6 text-center">
+             <h1 class="text-5xl font-black text-emerald-500 tracking-tight">NutriTrack</h1>
+             <p class="text-lg text-gray-500">Holistic Diet Management</p>
+        </div>
+
+        <!-- Login View -->
+        <div id="login-view" class="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Login</h2>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="login-username" class="block text-sm font-medium text-gray-700">Username</label>
+                    <input type="text" id="login-username" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-3 border">
+                </div>
+                <div>
+                    <label for="login-password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="login-password" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-3 border">
+                </div>
+                <p id="login-error" class="text-red-500 text-sm" style="display: none;"></p>
+                <button type="submit" class="w-full px-6 py-3 bg-emerald-500 text-white font-semibold rounded-xl hover:bg-emerald-600 transition duration-150">
+                    Login
+                </button>
+            </form>
+            <p class="text-center text-sm text-gray-600 mt-4">
+                Don't have an account? 
+                <button id="show-register-btn" class="font-medium text-emerald-600 hover:underline">Register here</button>
+            </p>
+        </div>
+
+        <!-- Register View -->
+        <div id="register-view" class="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl hidden-view">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Register</h2>
+            <form id="register-form" class="space-y-4">
+                <div>
+                    <label for="register-username" class="block text-sm font-medium text-gray-700">Username</label>
+                    <input type="text" id="register-username" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-3 border">
+                </div>
+                <div>
+                    <label for="register-password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="register-password" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-3 border">
+                </div>
+                 <p id="register-error" class="text-red-500 text-sm" style="display: none;"></p>
+                <button type="submit" class="w-full px-6 py-3 bg-emerald-500 text-white font-semibold rounded-xl hover:bg-emerald-600 transition duration-150">
+                    Create Account
+                </button>
+            </form>
+            <p class="text-center text-sm text-gray-600 mt-4">
+                Already have an account? 
+                <button id="show-login-btn" class="font-medium text-emerald-600 hover:underline">Login here</button>
+            </p>
+        </div>
+    </div>
+
+    <!-- Main Application Layout (Hidden by default) -->
+    <div id="app-container" class="flex flex-col lg:flex-row h-screen antialiased hidden-view">
+        
+        <!-- Sidebar Navigation -->
+        <nav class="w-full lg:w-64 bg-white shadow-lg p-4 flex-shrink-0 lg:flex lg:flex-col overflow-y-auto">
+            <div class="mb-6">
+                <h1 class="text-3xl font-black text-emerald-500 tracking-tight">NutriTrack</h1>
+                <p class="text-xs text-gray-500">Holistic Diet Management</p>
+                <div class="mt-2 text-xs p-2 bg-gray-100 rounded-lg">
+                    User ID: <span id="user-id-display" class="font-mono text-gray-700 break-all">Loading...</span>
+                </div>
+            </div>
+
+            <!-- Navigation Links (8 Modules) -->
+            <ul id="nav-list" class="flex flex-row flex-wrap lg:flex-col gap-2 flex-grow">
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="dashboard" class="nav-link active flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5 mr-3"></i> Dashboard
+                    </button>
+                </li>
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="food-tracker" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="utensils" class="w-5 h-5 mr-3"></i> Food Tracker
+                    </button>
+                </li>
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="recipe-explorer" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="book-open-check" class="w-5 h-5 mr-3"></i> Recipe Explorer
+                    </button>
+                </li>
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="meal-planner" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="calendar-check" class="w-5 h-5 mr-3"></i> Meal Planner
+                    </button>
+                </li>
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="nutrition-analysis" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="bar-chart-3" class="w-5 h-5 mr-3"></i> Nutrition Analysis
+                    </button>
+                </li>
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="progress-tracker" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="trending-up" class="w-5 h-5 mr-3"></i> Progress Tracker
+                    </button>
+                </li>
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="goal-setting" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="target" class="w-5 h-5 mr-3"></i> Goal Setting
+                    </button>
+                </li>
+                <li class="w-1/2 lg:w-full">
+                    <button data-module="user-profile" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150">
+                        <i data-lucide="user" class="w-5 h-5 mr-3"></i> User Profile
+                    </button>
+                </li>
+            </ul>
+
+            <!-- NEW: Logout Button -->
+            <div class="mt-4">
+                 <button id="logout-btn" class="nav-link flex items-center p-3 rounded-xl w-full text-left transition duration-150 text-red-600 hover:bg-red-50">
+                    <i data-lucide="log-out" class="w-5 h-5 mr-3"></i> Logout
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content Area (Modules will render here) -->
+        <main class="flex-grow p-4 md:p-8 overflow-y-auto">
+            <h2 id="module-title" class="text-4xl font-extrabold text-gray-800 mb-6">Dashboard</h2>
+            
+            <div id="modules-container">
+                <!-- 1. Dashboard -->
+                <section id="dashboard" class="module">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="bg-white p-6 rounded-2xl module-card border-l-4 border-emerald-500">
+                            <p class="text-sm font-medium text-gray-500">Calorie Goal</p>
+                            <p id="goal-calories-display" class="text-4xl font-bold mt-1 text-gray-800">2,000</p>
+                            <p class="text-sm text-gray-400">kcal/day</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl module-card border-l-4 border-amber-500">
+                            <p class="text-sm font-medium text-gray-500">Calories Consumed</p>
+                            <p id="consumed-calories" class="text-4xl font-bold mt-1 text-gray-800">0</p>
+                            <p class="text-sm text-gray-400">kcal (Today)</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl module-card border-l-4 border-indigo-500">
+                            <p class="text-sm font-medium text-gray-500">Remaining</p>
+                            <p id="remaining-calories" class="text-4xl font-bold mt-1 text-gray-800">2,000</p>
+                            <p class="text-sm text-gray-400">kcal</p>
+                        </div>
+                    </div>
+
+                    <!-- Macro Breakdown (Dynamic Chart) -->
+                    <div class="bg-white p-6 rounded-2xl module-card mb-8">
+                        <h3 class="text-xl font-semibold mb-4">Daily Macro Breakdown</h3>
+                        <div class="flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-4">
+                            <!-- Protein -->
+                            <div id="macro-protein-container" class="flex-1 p-4 bg-blue-50 rounded-xl">
+                                <p class="text-sm font-medium text-blue-700">Protein</p>
+                                <p class="text-2xl font-bold text-blue-900 mt-1">
+                                    <span id="dashboard-protein-consumed">0.0</span>g 
+                                    <span class="text-base font-normal text-gray-500">/ <span id="dashboard-protein-goal">0</span>g Goal</span>
+                                </p>
+                                <div class="w-full bg-blue-200 rounded-full h-2.5 mt-2">
+                                    <div id="dashboard-protein-bar" class="bg-blue-600 h-2.5 rounded-full" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                            <!-- Carbs -->
+                            <div id="macro-carbs-container" class="flex-1 p-4 bg-red-50 rounded-xl">
+                                <p class="text-sm font-medium text-red-700">Carbs</p>
+                                <p class="text-2xl font-bold text-red-900 mt-1">
+                                    <span id="dashboard-carbs-consumed">0.0</span>g 
+                                    <span class="text-base font-normal text-gray-500">/ <span id="dashboard-carbs-goal">0</span>g Goal</span>
+                                </p>
+                                <div class="w-full bg-red-200 rounded-full h-2.5 mt-2">
+                                    <div id="dashboard-carbs-bar" class="bg-red-600 h-2.5 rounded-full" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                            <!-- Fat -->
+                            <div id="macro-fat-container" class="flex-1 p-4 bg-yellow-50 rounded-xl">
+                                <p class="text-sm font-medium text-yellow-700">Fat</p>
+                                <p class="text-2xl font-bold text-yellow-900 mt-1">
+                                    <span id="dashboard-fat-consumed">0.0</span>g 
+                                    <span class="text-base font-normal text-gray-500">/ <span id="dashboard-fat-goal">0</span>g Goal</span>
+                                </p>
+                                <div class="w-full bg-yellow-200 rounded-full h-2.5 mt-2">
+                                    <div id="dashboard-fat-bar" class="bg-yellow-600 h-2.5 rounded-full" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-xl font-semibold mb-4">Today's Log Summary</h3>
+                        <div id="dashboard-log-summary" class="space-y-3">
+                            <p class="text-gray-500">Log some food to see your summary!</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Food Tracker (Log Meals) -->
+                <section id="food-tracker" class="module hidden-module">
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">Log a Meal</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="food-meal-type" class="block text-sm font-medium text-gray-700">Meal Type</label>
+                                <select id="food-meal-type" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                    <option>Breakfast</option>
+                                    <option>Lunch</option>
+                                    <option>Dinner</option>
+                                    <option>Snack</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="food-search-input" class="block text-sm font-medium text-gray-700">Search Food (via Mock Data)</label>
+                                <input type="text" id="food-search-input" placeholder="e.g., Apple, Chicken Breast, Oatmeal" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                <ul id="food-search-results" class="absolute z-10 w-full md:w-1/2 bg-white border border-gray-200 rounded-b-lg shadow-lg max-h-40 overflow-y-auto mt-1">
+                                    <!-- Results will appear here -->
+                                </ul>
+                            </div>
+                            <div class="col-span-full" id="selected-food-info" style="display: none;">
+                                <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+                                    <h4 class="font-semibold text-emerald-800">Selected Food: <span id="selected-food-name"></span></h4>
+                                    <p class="text-sm text-emerald-700">
+                                        Per 100g: <span id="selected-food-nutrients"></span>
+                                    </p>
+                                    <div class="mt-2 flex space-x-4">
+                                        <div>
+                                            <label for="food-quantity" class="block text-sm font-medium text-gray-700">Quantity (grams)</label>
+                                            <input type="number" id="food-quantity" value="100" min="1" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                        </div>
+                                        <button id="log-food-btn" class="self-end px-6 py-2.5 bg-emerald-500 text-white font-semibold rounded-xl hover:bg-emerald-600 transition duration-150">
+                                            Log Food
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-8">
+                            <h3 class="text-xl font-semibold mb-3">Today's Log</h3>
+                            <div id="daily-log-list" class="space-y-3">
+                                <p class="text-gray-500">No food logged yet.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Recipe Explorer (Mock Search/View) -->
+                <section id="recipe-explorer" class="module hidden-module">
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">Find Healthy Recipes</h3>
+                        <div class="flex space-x-3 mb-6">
+                            <input type="text" id="recipe-search-input" placeholder="Search for 'high protein breakfast' or 'vegan curry'" class="flex-grow rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                            <button onclick="searchRecipes()" class="px-6 py-2.5 bg-amber-500 text-white font-semibold rounded-xl hover:bg-amber-600 transition duration-150">
+                                Search
+                            </button>
+                        </div>
+                        <div id="recipe-results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <p class="text-gray-500 col-span-full">Search for recipes to see results here.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Meal Planner (Static Mock View) -->
+                <section id="meal-planner" class="module hidden-module">
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">Weekly Meal Plan (Mock)</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Meal</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monday</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tuesday</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Wednesday</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thursday</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Friday</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Saturday</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sunday</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="meal-plan-table">
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap font-medium">Breakfast</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Oatmeal & Berries</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Eggs & Toast</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Yogurt Parfait</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Smoothie</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Pancakes (Cheat Day!)</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Eggs & Toast</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Bagel w/ Cream Cheese</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap font-medium">Lunch</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Chicken Salad</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Lentil Soup</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Leftover Salmon</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Turkey Sandwich</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Pizza Slice</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Quinoa Bowl</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Wrap</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap font-medium">Dinner</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Salmon & Veggies</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Taco Night</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Stir Fry</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Pasta</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Burger & Fries</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Steak</td>
+                                        <td class="px-6 py-4 text-sm text-gray-500">Roast Chicken</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. Nutrition Analysis (Static Mock View) -->
+                <section id="nutrition-analysis" class="module hidden-module">
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">Detailed Nutrition Reports (Mock)</h3>
+                        <p class="text-gray-600 mb-4">View your nutrient intake over the last 7 or 30 days.</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                            <div class="p-4 bg-gray-50 rounded-xl">
+                                <p class="text-sm font-medium text-gray-500">Average Protein (7 Days)</p>
+                                <p class="text-3xl font-bold text-blue-800 mt-1">125g</p>
+                            </div>
+                            <div class="p-4 bg-gray-50 rounded-xl">
+                                <p class="text-sm font-medium text-gray-500">Average Fiber (7 Days)</p>
+                                <p class="text-3xl font-bold text-red-800 mt-1">28g</p>
+                            </div>
+                            <div class="p-4 bg-gray-50 rounded-xl">
+                                <p class="text-sm font-medium text-gray-500">Average Sugar (7 Days)</p>
+                                <p class="text-3xl font-bold text-yellow-800 mt-1">45g</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-50 p-6 rounded-xl border border-gray-200">
+                            <h4 class="font-semibold mb-3">Micronutrient Highlights (Mock Data)</h4>
+                            <ul class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 text-sm">
+                                <li><span class="font-semibold text-emerald-600">Vitamin C:</span> 120% RDA</li>
+                                <li><span class="font-semibold text-red-600">Iron:</span> 75% RDA (Needs improvement)</li>
+                                <li><span class="font-semibold text-blue-600">Calcium:</span> 95% RDA</li>
+                                <li><span class="font-semibold text-yellow-600">Potassium:</span> 60% RDA (Needs improvement)</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 6. Progress Tracker (Weight/Metrics) -->
+                <section id="progress-tracker" class="module hidden-module">
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">My Progress</h3>
+                        <p class="text-gray-600 mb-6">Log your weight and view your change over time.</p>
+
+                        <div class="flex flex-col sm:flex-row gap-4 mb-8">
+                            <input type="number" id="weight-input" placeholder="Enter Weight (kg/lb)" class="flex-grow rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                            <input type="date" id="date-input" class="rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                            <button onclick="logWeight()" class="px-6 py-2.5 bg-indigo-500 text-white font-semibold rounded-xl hover:bg-indigo-600 transition duration-150">
+                                Log Weight
+                            </button>
+                        </div>
+
+                        <div class="bg-gray-50 p-6 rounded-xl border border-gray-200">
+                            <h4 class="font-semibold mb-3">Weight History</h4>
+                            <div id="weight-history-list" class="space-y-2 text-sm max-h-64 overflow-y-auto">
+                                <p class="text-gray-500">Your weight logs will appear here.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 7. Goal Setting (Calorie/Macro Goals) -->
+                <section id="goal-setting" class="module hidden-module">
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">Set & Manage Goals</h3>
+                        <p class="text-gray-600 mb-6">Define your target calorie and macronutrient ratios.</p>
+
+                        <form id="goal-form" class="space-y-4">
+                            <div>
+                                <label for="target-calories" class="block text-sm font-medium text-gray-700">Target Daily Calories (kcal)</label>
+                                <input type="number" id="target-calories" required value="2000" min="1000" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                            </div>
+                            <div class="grid grid-cols-3 gap-4">
+                                <div>
+                                    <label for="goal-protein" class="block text-sm font-medium text-gray-700">Protein (%)</label>
+                                    <input type="number" id="goal-protein" required value="30" min="10" max="80" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                </div>
+                                <div>
+                                    <label for="goal-carbs" class="block text-sm font-medium text-gray-700">Carbs (%)</label>
+                                    <input type="number" id="goal-carbs" required value="45" min="10" max="80" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                </div>
+                                <div>
+                                    <label for="goal-fat" class="block text-sm font-medium text-gray-700">Fat (%)</label>
+                                    <input type="number" id="goal-fat" required value="25" min="10" max="80" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                </div>
+                            </div>
+                            <p id="goal-error" class="text-red-500 text-sm" style="display: none;">Macro percentages must sum to 100.</p>
+                            <button type="submit" class="w-full px-6 py-3 bg-emerald-500 text-white font-semibold rounded-xl hover:bg-emerald-600 transition duration-150">
+                                Save Goals
+                            </button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- 8. User Profile/Settings -->
+                <section id="user-profile" class="module hidden-module">
+                    <div class="bg-white p-6 rounded-2xl module-card">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">User Profile & Dietary Preferences</h3>
+                        <form id="profile-form" class="space-y-4">
+                            <div>
+                                <label for="profile-name" class="block text-sm font-medium text-gray-700">Name</label>
+                                <input type="text" id="profile-name" placeholder="John Doe" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="profile-age" class="block text-sm font-medium text-gray-700">Age</label>
+                                    <input type="number" id="profile-age" min="1" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                </div>
+                                <div>
+                                    <label for="profile-height" class="block text-sm font-medium text-gray-700">Height (cm)</label>
+                                    <input type="number" id="profile-height" min="1" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="profile-restrictions" class="block text-sm font-medium text-gray-700">Dietary Restrictions (comma separated)</label>
+                                <input type="text" id="profile-restrictions" placeholder="e.g., Gluten-free, Peanut allergy" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-2.5 border">
+                            </div>
+
+                            <button type="submit" class="w-full px-6 py-3 bg-emerald-500 text-white font-semibold rounded-xl hover:bg-emerald-600 transition duration-150">
+                                Update Profile
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Message Box Implementation (Replaces alert/confirm) -->
+    <div id="message-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-300 opacity-0 pointer-events-none">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full transform scale-95 transition-transform duration-300">
+            <h4 id="message-title" class="text-xl font-bold mb-3 text-gray-800"></h4>
+            <p id="message-content" class="text-gray-600 mb-4"></p>
+            <button id="message-close-btn" class="w-full px-4 py-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600">
+                OK
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Base URL for the Flask Backend API
+        const API_BASE_URL = 'http://127.0.0.1:5000/api';
+
+        // --- NEW: Auth Logic ---
+        
+        // Switch between Login and Register views
+        document.getElementById('show-register-btn').addEventListener('click', () => {
+            document.getElementById('login-view').style.display = 'none';
+            document.getElementById('register-view').style.display = 'block';
+        });
+        
+        document.getElementById('show-login-btn').addEventListener('click', () => {
+            document.getElementById('register-view').style.display = 'none';
+            document.getElementById('login-view').style.display = 'block';
+        });
+
+        // Handle Login Form Submission
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            const errorEl = document.getElementById('login-error');
+            errorEl.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Login successful!
+                    localStorage.setItem('nutritrackUserId', data.user_id);
+                    localStorage.setItem('nutritrackToken', data.token); // Store token for future use
+                    window.location.reload(); // Easiest way to re-trigger the DOMContentLoaded check
+                } else {
+                    errorEl.textContent = data.message || "Login failed.";
+                    errorEl.style.display = 'block';
+                }
+            } catch (err) {
+                errorEl.textContent = "Network error. Is the backend running?";
+                errorEl.style.display = 'block';
+            }
+        });
+
+        // Handle Register Form Submission
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('register-username').value;
+            const password = document.getElementById('register-password').value;
+            const errorEl = document.getElementById('register-error');
+            errorEl.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Registration successful! Log them in.
+                    localStorage.setItem('nutritrackUserId', data.user_id);
+                    localStorage.setItem('nutritrackToken', data.token);
+                    window.location.reload(); // Re-trigger DOMContentLoaded check
+                } else {
+                    errorEl.textContent = data.message || "Registration failed.";
+                    errorEl.style.display = 'block';
+                }
+            } catch (err) {
+                errorEl.textContent = "Network error. Is the backend running?";
+                errorEl.style.display = 'block';
+            }
+        });
+
+        // Handle Logout
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            localStorage.removeItem('nutritrackUserId');
+            localStorage.removeItem('nutritrackToken');
+            window.location.reload();
+        });
+
+        // --- Main Application Logic ---
+
+        // Global state for application data
+        window.app = {
+            userId: null,
+            dailyLog: [], 
+            goals: { calories: 2000, protein: 30, carbs: 45, fat: 25 },
+            profile: {},
+            weightHistory: [],
+
+            startApp: async function(userId) {
+                this.userId = userId;
+                
+                // Load all persistent data from the Flask API on startup
+                await this.loadInitialData();
+                
+                this.setupFrontendInteractions();
+            },
+
+            // Mock Food Data for client-side search simulation (since the API doesn't handle food search)
+            mockFoods: [
+                { name: 'Apple', calories: 52, protein: 0.3, carbs: 13.8, fat: 0.2 },
+                { name: 'Chicken Breast (cooked)', calories: 165, protein: 31, carbs: 0, fat: 3.6 },
+                { name: 'Oatmeal (dry)', calories: 389, protein: 16.9, carbs: 66.3, fat: 6.9 },
+                { name: 'Brown Rice (cooked)', calories: 123, protein: 2.7, carbs: 25.6, fat: 0.9 },
+                { name: 'Spinach', calories: 23, protein: 2.9, carbs: 3.6, fat: 0.4 },
+            ],
+            selectedFood: null,
+            
+            // --- API Data Loading ---
+            loadInitialData: async function() {
+                // Security Note: In a real app, you'd send the token in the headers for all these requests.
+                // For this demo, we trust the user_id from localStorage.
+                const token = localStorage.getItem('nutritrackToken'); 
+                
+                try {
+                    // Load Goals
+                    let response = await fetch(`${API_BASE_URL}/goals/${this.userId}`);
+                    if (response.ok) {
+                        this.goals = await response.json();
+                    } else if (response.status === 404) {
+                        // If goals don't exist, they will be created on first save
+                        console.log("No goals found for user, using defaults.");
+                    }
+
+                    // Load Profile
+                    response = await fetch(`${API_BASE_URL}/profile/${this.userId}`);
+                    if (response.ok) {
+                         this.profile = await response.json();
+                    } else if (response.status === 404) {
+                        console.log("No profile found for user, using defaults.");
+                    }
+                    
+                    // Load Daily Log
+                    response = await fetch(`${API_BASE_URL}/log/${this.userId}`);
+                    if (response.ok) this.dailyLog = await response.json();
+
+                    // Load Weight History
+                    response = await fetch(`${API_BASE_URL}/weight/${this.userId}`);
+                    if (response.ok) this.weightHistory = await response.json();
+                    
+                } catch (e) { 
+                    this.showMessage("Connection Error", "Could not connect to the Flask API. Please ensure app.py is running on http://127.0.0.1:5000.");
+                    console.error("API Load Error:", e); 
+                }
+                
+                this.renderAll();
+            },
+            
+            // --- API CRUD Operations ---
+
+            // Goal Setting (POST)
+            saveGoals: async function(newGoals) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/goals/${this.userId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newGoals)
+                    });
+                    if (response.ok) {
+                        this.goals = await response.json();
+                        this.showMessage("Success", "Daily goals updated successfully!");
+                        this.renderAll();
+                    } else {
+                        const error = await response.json();
+                        this.showMessage("Error", `Could not save goals: ${error.message || response.statusText}`);
+                    }
+                } catch (e) {
+                    this.showMessage("Error", "Network error. Is the Flask backend running?");
+                    console.error("Error saving goals: ", e);
+                }
+            },
+
+            // Profile Update (POST)
+            saveProfile: async function(newProfile) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/profile/${this.userId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newProfile)
+                    });
+                    if (response.ok) {
+                        this.profile = await response.json();
+                        this.showMessage("Success", "Profile updated successfully!");
+                        this.renderAll();
+                    } else {
+                        const error = await response.json();
+                        this.showMessage("Error", `Could not save profile: ${error.message || response.statusText}`);
+                    }
+                } catch (e) {
+                    this.showMessage("Error", "Network error. Is the Flask backend running?");
+                    console.error("Error saving profile: ", e);
+                }
+            },
+
+            // Food Logging (POST)
+            logNewFood: async function(logEntry) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/log/${this.userId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(logEntry)
+                    });
+                    if (response.ok) {
+                        // Reload data after successful log
+                        await this.loadInitialData(); 
+                        this.showMessage("Success", `${logEntry.food} logged successfully!`);
+                    } else {
+                         const error = await response.json();
+                        this.showMessage("Error", `Could not log food: ${error.message || response.statusText}`);
+                    }
+                } catch (e) {
+                    this.showMessage("Error", "Network error. Is the Flask backend running?");
+                    console.error("Error logging food: ", e);
+                }
+            },
+
+            // Food Log Deletion (DELETE)
+            deleteLog: async function(logId) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/log/${logId}`, {
+                        method: 'DELETE'
+                    });
+                    if (response.ok) {
+                        // Reload data after successful delete
+                        await this.loadInitialData(); 
+                        this.showMessage("Deleted", "Food log entry removed.");
+                    } else {
+                        const error = await response.json();
+                        this.showMessage("Error", `Could not delete log: ${error.message || response.statusText}`);
+                    }
+                } catch (e) {
+                    this.showMessage("Error", "Network error. Is the Flask backend running?");
+                    console.error("Error deleting document: ", e);
+                }
+            },
+
+            // Weight Logging (POST)
+            logWeightEntry: async function(entry) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/weight/${this.userId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(entry)
+                    });
+                    if (response.ok) {
+                        // Reload data after successful log
+                        await this.loadInitialData();
+                        this.showMessage("Success", `Weight of ${entry.weight} logged for ${entry.date}.`);
+                    } else {
+                        const error = await response.json();
+                        this.showMessage("Error", `Could not log weight: ${error.message || response.statusText}`);
+                    }
+                } catch (e) {
+                    this.showMessage("Error", "Network error. Is the Flask backend running?");
+                    console.error("Error logging weight: ", e);
+                }
+            },
+            
+            // --- UI Rendering Functions ---
+            renderDashboard: function() {
+                let totalCalories = 0;
+                let totalProtein = 0;
+                let totalCarbs = 0;
+                let totalFat = 0;
+
+                this.dailyLog.forEach(log => {
+                    totalCalories += log.calories;
+                    totalProtein += log.protein;
+                    totalCarbs += log.carbs;
+                    totalFat += log.fat;
+                });
+
+                const goalCalories = this.goals.calories || 2000;
+                const remaining = Math.max(0, goalCalories - totalCalories);
+
+                // Update Dashboard stats
+                document.getElementById('goal-calories-display').textContent = goalCalories.toLocaleString();
+                document.getElementById('consumed-calories').textContent = totalCalories.toFixed(0);
+                document.getElementById('remaining-calories').textContent = remaining.toFixed(0);
+
+                // Update Log Summary
+                const summaryDiv = document.getElementById('dashboard-log-summary');
+                if (this.dailyLog.length === 0) {
+                    summaryDiv.innerHTML = '<p class="text-gray-500">Log some food to see your summary!</p>';
+                } else {
+                    summaryDiv.innerHTML = this.dailyLog.map(log => `
+                        <div class="flex justify-between items-center p-2 border-b">
+                            <span class="font-medium">${log.food} (${log.meal})</span>
+                            <span class="text-sm text-gray-700">${log.calories.toFixed(0)} kcal</span>
+                        </div>
+                    `).join('');
+                }
+
+                // Update Macro Breakdown
+                // Macro conversion: Protein/Carbs = 4 kcal/g, Fat = 9 kcal/g
+                const proteinGoalGrams = (goalCalories * ((this.goals.protein || 30) / 100)) / 4;
+                const carbsGoalGrams = (goalCalories * ((this.goals.carbs || 45) / 100)) / 4;
+                const fatGoalGrams = (goalCalories * ((this.goals.fat || 25) / 100)) / 9;
+
+                const updateMacroBar = (consumedId, goalId, barId, consumed, goal) => {
+                    const percentage = goal > 0 ? Math.min(100, (consumed / goal) * 100) : 0;
+                    
+                    document.getElementById(consumedId).textContent = consumed.toFixed(1);
+                    document.getElementById(goalId).textContent = goal.toFixed(0);
+                    document.getElementById(barId).style.width = `${percentage}%`;
+                };
+
+                updateMacroBar('dashboard-protein-consumed', 'dashboard-protein-goal', 'dashboard-protein-bar', totalProtein, proteinGoalGrams);
+                updateMacroBar('dashboard-carbs-consumed', 'dashboard-carbs-goal', 'dashboard-carbs-bar', totalCarbs, carbsGoalGrams);
+                updateMacroBar('dashboard-fat-consumed', 'dashboard-fat-goal', 'dashboard-fat-bar', totalFat, fatGoalGrams);
+            },
+
+            renderFoodTrackerLog: function() {
+                const logList = document.getElementById('daily-log-list');
+                if (this.dailyLog.length === 0) {
+                    logList.innerHTML = '<p class="text-gray-500">No food logged yet.</p>';
+                    return;
+                }
+
+                logList.innerHTML = this.dailyLog.map(log => `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                        <div>
+                            <p class="font-semibold text-gray-800">${log.food} (${log.quantity}g) <span class="text-xs text-gray-500 font-normal">| ${log.meal}</span></p>
+                            <p class="text-xs text-gray-600">P: ${log.protein.toFixed(1)}g, C: ${log.carbs.toFixed(1)}g, F: ${log.fat.toFixed(1)}g</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="font-bold text-emerald-600">${log.calories.toFixed(0)} kcal</span>
+                            <button data-id="${log.id}" class="delete-log-btn text-red-400 hover:text-red-600 p-1 rounded-full bg-red-50" title="Delete Log">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+                lucide.createIcons();
+                document.querySelectorAll('.delete-log-btn').forEach(button => {
+                    button.onclick = (e) => this.deleteLog(e.currentTarget.dataset.id);
+                });
+            },
+
+            renderGoals: function() {
+                document.getElementById('target-calories').value = this.goals.calories || 2000;
+                document.getElementById('goal-protein').value = this.goals.protein || 30;
+                document.getElementById('goal-carbs').value = this.goals.carbs || 45;
+                document.getElementById('goal-fat').value = this.goals.fat || 25;
+            },
+
+            renderProfile: function() {
+                document.getElementById('profile-name').value = this.profile.name || '';
+                document.getElementById('profile-age').value = this.profile.age || '';
+                document.getElementById('profile-height').value = this.profile.height || '';
+                document.getElementById('profile-restrictions').value = this.profile.restrictions || '';
+            },
+
+            renderWeightHistory: function() {
+                const historyList = document.getElementById('weight-history-list');
+                if (this.weightHistory.length === 0) {
+                    historyList.innerHTML = '<p class="text-gray-500">Your weight logs will appear here.</p>';
+                    return;
+                }
+                historyList.innerHTML = this.weightHistory.map(log => `
+                    <div class="flex justify-between items-center p-2 border-b">
+                        <span class="font-medium">${log.date}</span>
+                        <span class="font-bold text-indigo-600">${log.weight} kg/lb</span>
+                    </div>
+                `).join('');
+            },
+
+            renderAll: function() {
+                this.renderDashboard();
+                this.renderFoodTrackerLog();
+                this.renderGoals();
+                this.renderProfile();
+                this.renderWeightHistory();
+            },
+
+            // --- Core UI Logic and Event Handlers (Same as previous, updated for API calls) ---
+            setupFrontendInteractions: function() {
+                // 1. Module Switching
+                document.querySelectorAll('.nav-link').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const moduleName = e.currentTarget.dataset.module;
+                        this.switchModule(moduleName);
+                    });
+                });
+
+                // 2. Goal Setting Form
+                document.getElementById('goal-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const protein = parseFloat(document.getElementById('goal-protein').value);
+                    const carbs = parseFloat(document.getElementById('goal-carbs').value);
+                    const fat = parseFloat(document.getElementById('goal-fat').value);
+                    const calories = parseFloat(document.getElementById('target-calories').value);
+
+                    if (Math.round(protein + carbs + fat) !== 100) {
+                        document.getElementById('goal-error').style.display = 'block';
+                        return;
+                    }
+                    document.getElementById('goal-error').style.display = 'none';
+
+                    this.saveGoals({ calories, protein, carbs, fat });
+                });
+
+                // 3. Profile Form
+                document.getElementById('profile-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const name = document.getElementById('profile-name').value;
+                    const age = document.getElementById('profile-age').value;
+                    const height = document.getElementById('profile-height').value;
+                    const restrictions = document.getElementById('profile-restrictions').value;
+
+                    this.saveProfile({ name, age: parseInt(age), height: parseInt(height), restrictions });
+                });
+
+                // 4. Food Search and Log
+                document.getElementById('food-search-input').addEventListener('input', (e) => this.foodSearch(e.target.value));
+                document.getElementById('log-food-btn').addEventListener('click', () => this.handleFoodLog());
+
+                // 5. Progress Tracker Log Weight
+                window.logWeight = () => {
+                    const weight = parseFloat(document.getElementById('weight-input').value);
+                    const date = document.getElementById('date-input').value;
+
+                    if (!weight || !date) {
+                        this.showMessage("Input Error", "Please enter a valid weight and date.");
+                        return;
+                    }
+                    this.logWeightEntry({ weight, date });
+                    document.getElementById('weight-input').value = '';
+                    document.getElementById('date-input').value = '';
+                };
+
+                // 6. Recipe Search (Exposed globally for button click)
+                window.searchRecipes = () => this.handleRecipeSearch(document.getElementById('recipe-search-input').value);
+
+                // 7. Message Modal Close
+                document.getElementById('message-close-btn').addEventListener('click', () => this.hideMessage());
+            },
+
+            // --- Module Switching Function ---
+            switchModule: function(moduleName) {
+                document.querySelectorAll('.module').forEach(module => {
+                    module.classList.add('hidden-module');
+                });
+                document.getElementById(moduleName).classList.remove('hidden-module');
+
+                document.querySelectorAll('.nav-link').forEach(link => {
+                    link.classList.remove('active');
+                    if (link.dataset.module === moduleName) {
+                        link.classList.add('active');
+                    }
+                });
+
+                const title = moduleName.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+                document.getElementById('module-title').textContent = title;
+            },
+
+            // --- Mock Food Data/API Interactions ---
+
+            foodSearch: function(query) {
+                const resultsDiv = document.getElementById('food-search-results');
+                resultsDiv.innerHTML = '';
+                document.getElementById('selected-food-info').style.display = 'none';
+                this.selectedFood = null;
+
+                if (query.length < 2) {
+                     resultsDiv.style.display = 'none';
+                     return;
+                }
+
+                const filtered = this.mockFoods.filter(food => food.name.toLowerCase().includes(query.toLowerCase()));
+
+                if (filtered.length > 0) {
+                    resultsDiv.style.display = 'block';
+                    resultsDiv.innerHTML = filtered.map(food => `
+                        <li class="p-3 cursor-pointer hover:bg-gray-100 text-sm" data-food-name="${food.name}">
+                            ${food.name}
+                        </li>
+                    `).join('');
+
+                    document.querySelectorAll('#food-search-results li').forEach(item => {
+                        item.addEventListener('click', (e) => this.selectFood(e.currentTarget.dataset.foodName));
+                    });
+                } else {
+                    resultsDiv.style.display = 'none';
+                }
+            },
+
+            selectFood: function(foodName) {
+                const food = this.mockFoods.find(f => f.name === foodName);
+                if (food) {
+                    this.selectedFood = food;
+                    document.getElementById('food-search-input').value = food.name;
+                    document.getElementById('food-search-results').innerHTML = '';
+                    document.getElementById('food-search-results').style.display = 'none';
+
+                    document.getElementById('selected-food-name').textContent = food.name;
+                    document.getElementById('selected-food-nutrients').textContent = `Cal: ${food.calories} | P: ${food.protein}g | C: ${food.carbs}g | F: ${food.fat}g`;
+                    document.getElementById('selected-food-info').style.display = 'block';
+                }
+            },
+
+            handleFoodLog: function() {
+                if (!this.selectedFood) {
+                    this.showMessage("Error", "Please select a food item first.");
+                    return;
+                }
+                const quantity = parseFloat(document.getElementById('food-quantity').value);
+                const meal = document.getElementById('food-meal-type').value;
+
+                if (isNaN(quantity) || quantity <= 0) {
+                    this.showMessage("Error", "Please enter a valid quantity (in grams).");
+                    return;
+                }
+
+                const multiplier = quantity / 100;
+                const logEntry = {
+                    meal: meal,
+                    food: this.selectedFood.name,
+                    quantity: quantity,
+                    calories: this.selectedFood.calories * multiplier,
+                    protein: this.selectedFood.protein * multiplier,
+                    carbs: this.selectedFood.carbs * multiplier,
+                    fat: this.selectedFood.fat * multiplier,
+                };
+
+                this.logNewFood(logEntry);
+                document.getElementById('food-search-input').value = '';
+                document.getElementById('selected-food-info').style.display = 'none';
+                this.selectedFood = null;
+            },
+
+            // Mock Recipe Search (Shows static results)
+            handleRecipeSearch: function(query) {
+                const resultsDiv = document.getElementById('recipe-results');
+                resultsDiv.innerHTML = `
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                        <h4 class="font-bold text-lg text-amber-700">Healthy Chicken Salad</h4>
+                        <p class="text-sm text-gray-600">High protein, low carb. Ready in 15 minutes.</p>
+                        <ul class="text-xs text-gray-500 mt-2 list-disc list-inside">
+                            <li>350 kcal per serving</li>
+                            <li>45g Protein</li>
+                        </ul>
+                        <button class="mt-3 text-sm text-emerald-500 hover:underline">View Details</button>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                        <h4 class="font-bold text-lg text-amber-700">Vegan Lentil Soup</h4>
+                        <p class="text-sm text-gray-600">Fiber-rich, great for a light lunch.</p>
+                        <ul class="text-xs text-gray-500 mt-2 list-disc list-inside">
+                            <li>280 kcal per serving</li>
+                            <li>15g Fiber</li>
+                        </ul>
+                        <button class="mt-3 text-sm text-emerald-500 hover:underline">View Details</button>
+                    </div>
+                    <p class="text-gray-500 col-span-full mt-4">Showing mock results for: "${query}".</p>
+                `;
+            },
+
+            // --- Custom Modal/Message Box ---
+            showMessage: function(title, content) {
+                const modal = document.getElementById('message-modal');
+                document.getElementById('message-title').textContent = title;
+                document.getElementById('message-content').textContent = content;
+
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                modal.querySelector('div').classList.remove('scale-95');
+                modal.querySelector('div').classList.add('scale-100');
+            },
+
+            hideMessage: function() {
+                const modal = document.getElementById('message-modal');
+                modal.querySelector('div').classList.remove('scale-100');
+                modal.querySelector('div').classList.add('scale-95');
+                modal.classList.add('opacity-0', 'pointer-events-none');
+            }
+        };
+    </script>
+</body>
+</html>
